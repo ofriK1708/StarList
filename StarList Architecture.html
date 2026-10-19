@@ -1,0 +1,232 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>StarList Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#F6F7F8; --surface:#FFFFFF; --sunk:#EDF0F2; --fg:#151C22; --muted:#5A6670; --line:#D8DEE3;
+  --accent:#4247B8; --accent-soft:#E4E5FA; --warn:#A85A00; --warn-soft:#FBEEDD;
+  --f-display:"Newsreader", Georgia, "Times New Roman", serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1418; --surface:#161D23; --sunk:#1D262D; --fg:#E6EBEE; --muted:#97A4AD; --line:#2A353D;
+  --accent:#9CA0F2; --accent-soft:#25274A; --warn:#F0A65A; --warn-soft:#3A2814; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1418; --surface:#161D23; --sunk:#1D262D; --fg:#E6EBEE; --muted:#97A4AD; --line:#2A353D;
+  --accent:#9CA0F2; --accent-soft:#25274A; --warn:#F0A65A; --warn-soft:#3A2814; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.6}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 80px}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--sunk);padding:1px 5px;border-radius:4px}
+.eyebrow{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-family:var(--f-display);font-weight:600;font-size:clamp(2.2rem,5vw,3.3rem);line-height:1.08;margin:8px 0 12px;text-wrap:balance;letter-spacing:-.01em}
+.summary{font-size:1.15rem;color:var(--muted);max-width:62ch;margin:0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:28px}
+.chips span{font-family:var(--f-mono);font-size:.78rem;padding:3px 9px;border:1px solid var(--line);border-radius:99px;background:var(--surface)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stat{background:var(--surface);padding:16px 18px}
+.stat b{display:block;font-family:var(--f-display);font-size:1.9rem;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:.9rem}
+section{padding-top:52px}
+h2{font-family:var(--f-display);font-weight:600;font-size:1.75rem;margin:0 0 6px;text-wrap:balance}
+.lede{color:var(--muted);margin:0 0 18px;max-width:68ch}
+.diagram{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:44px 18px 18px;overflow-x:auto}
+.mmd svg{display:block;width:100%;height:auto;min-width:720px;margin:0 auto}
+.mmd.tall svg{max-width:900px}
+.mmd-fallback{white-space:pre;font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
+.zoom{position:absolute;top:10px;right:10px;font-family:var(--f-mono);font-size:.75rem;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.zoom:hover,.zoom:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
+.ov{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px))}
+.ov[hidden]{display:none!important}
+.ovbar{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding-bottom:8px}
+.ovbar span{margin-inline-end:auto;font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
+.ovbar button{font-family:var(--f-mono);font-size:.85rem;padding:5px 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;min-width:40px}
+.ovbar button:focus-visible{outline:2px solid var(--accent)}
+.ovbody{flex:1;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.ovbody .stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:16px}
+.ovbody svg{width:100%;height:100%;display:block}
+.ovbody.zoomed .stage{height:auto;align-items:flex-start}
+.ovbody.zoomed svg{height:auto}
+.dlabel{font-family:var(--f-mono);font-size:.75rem;color:var(--muted);margin:14px 0 8px;letter-spacing:.04em;text-transform:uppercase}
+.reading{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:14px}
+.reading div{border-top:2px solid var(--accent);padding-top:8px;font-size:.95rem}
+.reading b{display:block;margin-bottom:2px}
+.decisions{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.dec{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.dec h3{font-family:var(--f-body);font-size:1rem;margin:0 0 6px}
+.dec p{margin:0 0 8px;font-size:.95rem}
+.dec .to{font-size:.88rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;margin:0}
+.dec .to b{color:var(--fg);font-weight:600}
+.next{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.next li{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.next li span{font-family:var(--f-mono);font-size:.72rem;font-weight:600;color:var(--accent);background:var(--accent-soft);padding:1px 8px;border-radius:99px;white-space:nowrap}
+.notes{display:none;margin-top:14px;background:var(--warn-soft);border-radius:10px;padding:14px 16px;font-size:.95rem}
+.notes .nl{font-family:var(--f-mono);font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--warn);display:block;margin-bottom:4px}
+.notes p{margin:0 0 8px}
+body.show-notes .notes{display:block}
+.notebtn{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));font-family:var(--f-mono);font-size:.75rem;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;opacity:.75}
+.notebtn:hover,.notebtn:focus-visible{opacity:1;outline:2px solid var(--accent);outline-offset:2px}
+body.show-notes .notebtn{background:var(--warn-soft);color:var(--warn);opacity:1}
+footer{margin-top:56px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line);padding-top:14px}
+</style>
+<main class="wrap">
+<div class="eyebrow">Full-stack · AWS · LLM tool calling</div><h1>StarList</h1><p class="summary">A gamified productivity app with an AI assistant that can read, create and update the user's tasks through function calling. Built by a two-person team and deployed on AWS.</p><div class="chips"><span>Java 25</span><span>Spring Boot 4</span><span>PostgreSQL 17</span><span>React 18 + TypeScript</span><span>AWS Cognito</span><span>Elastic Beanstalk</span><span>RDS</span><span>Amplify</span><span>OpenAI tool calling</span><span>JUnit 5 · Mockito</span><span>Vitest</span></div><div class="stats"><div class="stat"><b>5</b><span>Maven modules, layering enforced by the compiler</span></div><div class="stat"><b>9</b><span>AI tools: 3 read, 6 write</span></div><div class="stat"><b>~296</b><span>automated tests across backend and frontend</span></div><div class="stat"><b>≤ 5</b><span>model round trips per request</span></div></div><div class="notes"><span class="nl">Speaker notes · 30-second opener</span><p>StarList is a productivity app my partner and I built and deployed on AWS. The Spring Boot backend is split into five Maven modules so the compiler enforces the layering, and authentication goes through Cognito. The most interesting part is the AI assistant: an LLM that can read, create and update tasks through function calling. My rule was that the model proposes and the code decides. Every model action goes through the same services and validation as the regular API, the number of rounds is capped, and errors go back to the model so it can correct itself. When we saw the model getting date logic wrong, we moved that calculation into deterministic code.</p></div><section><h2>System map</h2><p class="lede">Who talks to whom, and what crosses each arrow. The backend never sees a password, and the OpenAI key never leaves the server.</p><div class="diagram"><button class="zoom" type="button" data-title="System map">Full screen</button><div class="mmd"></div><script type="text/plain" class="mmd-src">flowchart LR
+    U["User's browser<br/>React SPA"]
+    OAI["OpenAI API<br/>gpt-4.1-mini"]
+    LOGS["Rolling log files<br/>on instance disk"]
+    subgraph AWS["AWS"]
+        AMP["Amplify<br/>static hosting"]
+        COG["Cognito<br/>user pool"]
+        API["Spring Boot API<br/>Elastic Beanstalk"]
+        DB[("RDS<br/>PostgreSQL")]
+        S3["S3<br/>item images"]
+    end
+    U -->|"HTTPS: load SPA"| AMP
+    U -->|"sign up / sign in"| COG
+    COG -->|"JWT"| U
+    U -->|"REST/JSON + Bearer JWT"| API
+    API -->|"fetch JWKS public keys"| COG
+    API -->|"JDBC / SQL"| DB
+    API -->|"prompt + tool defs"| OAI
+    OAI -->|"tool calls / final text"| API
+    U -->|"img GET"| S3
+    API -->|"reqId, status, latency"| LOGS</script></div><div class="reading"><div><b>Stateless auth</b>The API is an OAuth2 resource server. It validates the token's signature, expiry and issuer against Cognito's public keys, fetched lazily so startup does not depend on the network.</div><div><b>Layered backend</b><code>app → controller → service → repository → model</code>, each a separate Maven module. The domain model has no Spring or JPA dependency.</div><div><b>One outbound AI call</b>OpenAI is called only from the server, through a single shared client. Images bypass the backend: the API returns S3 URLs and the browser fetches them.</div></div><div class="notes"><span class="nl">Speaker notes</span><p>The browser loads a React app from Amplify, then signs in directly against Cognito and gets a JWT, so my backend never sees a password and stores no credential material. Every API call carries the token; Spring validates it against Cognito's public keys. From there it is a layered service over PostgreSQL on RDS, plus one outbound integration, OpenAI, called server-side only.</p><p>Trade-off to own: logs go to rolling files on the Beanstalk instance, not CloudWatch. Fast to build and fine for two people, but logs die with the instance and there are no metrics or alerts.</p><p>If asked: there is no AWS SDK in the backend. S3 is used only as a URL base, and the presigned-upload flow in an older repo diagram was never built.</p></div></section><section><h2>Inside the app</h2><p class="lede">The same system without the cloud: how the frontend is organized, how the five backend modules depend on each other, and how one request moves through them.</p><div class="dlabel">Frontend and backend modules</div><div class="diagram"><button class="zoom" type="button" data-title="Frontend and backend modules">Full screen</button><div class="mmd"></div><script type="text/plain" class="mmd-src">flowchart LR
+    subgraph FE["Frontend: React + TypeScript"]
+        UI["Pages and components<br/>tasks, habits, store, galaxy, AI chat"]
+        CTX["React context<br/>signed-in user, coins"]
+        AUTH["Auth helper<br/>sign in, get token"]
+        APIC["API clients<br/>axios, Bearer token on every call"]
+    end
+    subgraph BEM["Backend: 5 Maven modules"]
+        APP["app<br/>main, security, CORS,<br/>OpenAI client, seeders"]
+        CTRL["controller<br/>REST endpoints, request logging,<br/>global exception handler"]
+        SVC["service<br/>business rules, DTOs,<br/>domain exceptions, AI service"]
+        REPO["repository<br/>JPA entities, Spring Data,<br/>MapStruct mappers"]
+        MODEL["model<br/>domain objects + enums<br/>no Spring, no JPA"]
+    end
+    DB[("PostgreSQL")]
+    LLM["OpenAI"]
+    UI --> CTX
+    UI --> APIC
+    CTX --> AUTH
+    APIC -->|"REST / JSON"| CTRL
+    APP -->|"depends on"| CTRL
+    CTRL -->|"depends on"| SVC
+    SVC -->|"depends on"| REPO
+    REPO -->|"depends on"| MODEL
+    REPO -->|"SQL"| DB
+    SVC -->|"tool calling"| LLM</script></div><div class="reading"><div><b>Dependencies point one way</b>Each arrow between modules is a real Maven dependency, so a controller cannot import a repository and the domain cannot import Spring.</div><div><b>Frontend in three parts</b>Screens render state, a context holds the signed-in user, and thin API clients attach the token and call the backend.</div><div><b>Where the AI lives</b>The AI service sits in the service module next to the task and habit services, so it can call them directly.</div></div><div class="dlabel">One request through the layers: completing a task</div><div class="diagram"><button class="zoom" type="button" data-title="One request through the layers: completing a task">Full screen</button><div class="mmd tall"></div><script type="text/plain" class="mmd-src">sequenceDiagram
+    actor U as React app
+    participant I as Request interceptor
+    participant C as TaskController
+    participant S as TaskService
+    participant R as Repositories
+    participant DB as PostgreSQL
+    participant E as Exception handler
+    U->>I: POST /tasks/7/complete + Bearer token
+    Note over I: new reqId in MDC, start timer
+    I->>C: authenticated request
+    Note over C: token subject to internal userId
+    C->>S: completeTask(userId, 7)
+    Note over S: @Transactional
+    S->>R: load task (not deleted)
+    R->>DB: SELECT
+    S->>S: check status, compute coins
+    S->>R: save task, coin transaction, user balance
+    R->>DB: UPDATE / INSERT at commit (@Version check)
+    S->>S: check achievements
+    S-->>C: domain object
+    C-->>U: 200 JSON response DTO
+    Note over I: log status and latency, clear MDC
+    alt already completed or concurrent update
+        S-->>E: domain exception
+        E-->>U: 409 ProblemDetail
+    end</script></div><div class="reading"><div><b>Validation and identity at the edge</b>The controller turns the token into a user ID and validates input before any business code runs.</div><div><b>One transaction per action</b>Task, coin ledger row and balance are written together or not at all; optimistic locking stops double rewards.</div><div><b>Errors decided in one place</b>Services throw domain exceptions; only the global handler chooses the HTTP status.</div></div><div class="dlabel">Three representations of a task</div><div class="diagram"><button class="zoom" type="button" data-title="Three representations of a task">Full screen</button><div class="mmd"></div><script type="text/plain" class="mmd-src">flowchart LR
+    ENT["TaskEntity<br/>JPA, table columns, @Version"]
+    DOM["Task<br/>domain object, framework-free"]
+    DTO["TaskResponse<br/>record, API shape"]
+    JSON["JSON<br/>to the browser"]
+    ENT -->|"MapStruct, generated at compile time"| DOM
+    DOM -->|"static from(...)"| DTO
+    DTO -->|"Jackson"| JSON</script></div><div class="notes"><span class="nl">Speaker notes</span><p>How to narrate the module diagram: start at the bottom with the framework-free model, then repository, service, controller, and app as the composition root that wires everything together. Point out that the compiler enforces the direction.</p><p>If asked whether three representations is too much for a project this size: concede it is arguably over-engineered, and that the domain objects are mutable Lombok classes, which weakens the benefit. The win is that schema changes and API changes do not leak into each other.</p></div></section><section><h2>The AI tool-calling loop</h2><p class="lede">What happens on <code>POST /ai/chat</code>. The model proposes actions; the same services the REST API uses decide whether they happen.</p><div class="diagram"><button class="zoom" type="button" data-title="The AI tool-calling loop">Full screen</button><div class="mmd tall"></div><script type="text/plain" class="mmd-src">sequenceDiagram
+    actor U as Browser
+    participant SEC as Security filter
+    participant C as AiController
+    participant AI as AiService
+    participant SVC as Task / Habit service
+    participant DB as PostgreSQL
+    participant OAI as OpenAI
+    U->>SEC: POST /ai/chat + Bearer JWT
+    Note over SEC: validate signature, expiry, issuer<br/>fail = 401
+    SEC->>C: JWT principal
+    Note over C: validate body<br/>Cognito sub to internal userId
+    C->>AI: chat(userId, request)
+    AI->>DB: load user, tasks, habits for the system prompt
+    loop at most 5 rounds
+        AI->>OAI: messages + 9 tool definitions
+        OAI-->>AI: tool calls, or final text (exit)
+        AI->>SVC: run tool through the normal service path
+        SVC->>DB: insert / update
+        Note over AI,SVC: tool error goes back to the model as JSON,<br/>not a 500
+    end
+    AI->>DB: save turn, link tasks it created
+    AI-->>U: 200 chat response
+    Note over C,U: any exception becomes a ProblemDetail<br/>OpenAI 429 becomes 503</script></div><div class="reading"><div><b>Grounding</b>Each habit's period state (done this period, days late) is computed in Java and written into the prompt, so the model never has to infer it.</div><div><b>Same rules for people and models</b>Tool arguments are parsed into typed objects and executed through the same service methods as the REST controllers: same validation, same transactions.</div><div><b>Bounded cost</b>5 rounds, 1,024 completion tokens, 10 turns of history, 8 coach notices. Write actions require the user's approval first.</div></div><div class="notes"><span class="nl">Speaker notes</span><p>Story to tell: the model kept telling users to complete habits they had already finished, because it was inferring period membership from a last-completed date. I now compute completedThisPeriod and daysLate in Java and hand it the answer.</p><p>Trade-off to own: @Transactional wraps the whole loop, so a DB connection is held during seconds of network I/O. First fix for scale: do the LLM work outside the transaction and persist in a short one at the end.</p><p>Second gap to name first: tools take a task ID from model output with no ownership check. The fix (find by ID and user) also closes the REST IDOR.</p></div></section><section><h2>Engineering decisions</h2><p class="lede">Choices I made on purpose, and what each one cost.</p><div class="decisions"><div class="dec"><h3>Compiler-enforced layering</h3><p>Five Maven modules instead of packages in one jar, so a controller cannot reach a repository by accident.</p><p class="to"><b>Trade-off:</b> more POM setup and slower builds.</p></div><div class="dec"><h3>Invariants in the database</h3><p>A unique constraint on (habit, day) settles concurrent completions; the completion row is inserted first so a duplicate fails fast and rolls back.</p><p class="to"><b>Trade-off:</b> the friendly error needs a separate pre-check.</p></div><div class="dec"><h3>Optimistic locking for money</h3><p><code>@Version</code> on tasks: two concurrent completions cannot award coins twice.</p><p class="to"><b>Trade-off:</b> the user balance itself is not version-guarded yet.</p></div><div class="dec"><h3>Timezone-correct streaks</h3><p>The client sends its IANA zone; one resolver converts it; everything is stored in UTC.</p><p class="to"><b>Trade-off:</b> every date API takes a zone parameter.</p></div><div class="dec"><h3>Computation instead of a cron job</h3><p>Lateness is derived when read, so there is no scheduler, no backfill and no "did the job run?" failure.</p><p class="to"><b>Trade-off:</b> a little more work on each read.</p></div><div class="dec"><h3>Dependency failures reported as such</h3><p>OpenAI quota errors become a 503 with a safe message; every error is an RFC 9457 ProblemDetail.</p><p class="to"><b>Trade-off:</b> only rate limits are special-cased so far.</p></div></div><div class="notes"><span class="nl">Speaker notes</span><p>Best incident story: adding MULTI_DAY to the frequency enum broke habit creation on every long-lived database, because Hibernate's ddl-auto=update never widens an existing CHECK constraint. Fresh dev databases passed. Fixed with a migration that also records a correction to the first, wrong diagnosis.</p></div></section><section><h2>What I would do next</h2><p class="lede">The roadmap if this were going to real production traffic.</p><ul class="next"><li><span>Security</span><div>Ownership checks in every query (find by ID and user), access token instead of ID token, audience validation.</div></li><li><span>Scale</span><div>Move the LLM exchange out of the DB transaction; add timeouts, retries and a circuit breaker on OpenAI; keyset pagination on list endpoints.</div></li><li><span>Schema</span><div>Flyway migrations in the repo, validate-only in production, expand-then-contract changes.</div></li><li><span>AI quality</span><div>A fake OpenAI client for unit tests, plus an eval set of scripted conversations that asserts the sequence of tools called.</div></li><li><span>Observability</span><div>Ship logs to CloudWatch, expose actuator metrics, track tokens and latency per request.</div></li></ul></section><footer>Two-person academic project, deployed live on AWS. Diagrams show only what exists in the code.</footer></main>
+<div class="ov" id="ov" hidden role="dialog" aria-modal="true" aria-label="Diagram"><div class="ovbar"><span id="ovt"></span><button type="button" id="zo" aria-label="Zoom out">−</button><button type="button" id="zf">Fit</button><button type="button" id="zi" aria-label="Zoom in">+</button><button type="button" id="zc">Close</button></div><div class="ovbody" id="ovb"><div class="stage" id="ovs"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+(function(){
+  var cs=getComputedStyle(document.documentElement),v=function(n){return cs.getPropertyValue(n).trim()};
+  var root=document.documentElement,dark=root.dataset.theme==='dark'||(root.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  var blocks=[].slice.call(document.querySelectorAll('.diagram'));
+  function fallback(){blocks.forEach(function(b){var m=b.querySelector('.mmd');if(!m.firstChild){m.className='mmd-fallback';m.textContent=b.querySelector('.mmd-src').textContent;}});}
+  if(!window.mermaid){fallback();return;}
+  try{
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',fontFamily:'IBM Plex Sans, Segoe UI, Arial, sans-serif',
+      themeVariables:{darkMode:dark,fontSize:'17px',background:v('--surface'),primaryColor:v('--sunk'),primaryBorderColor:v('--accent'),primaryTextColor:v('--fg'),
+        secondaryColor:v('--accent-soft'),tertiaryColor:v('--surface'),lineColor:v('--muted'),textColor:v('--fg'),
+        clusterBkg:v('--bg'),clusterBorder:v('--line'),edgeLabelBackground:v('--surface'),
+        actorBkg:v('--sunk'),actorBorder:v('--accent'),actorTextColor:v('--fg'),signalColor:v('--fg'),signalTextColor:v('--fg'),
+        labelBoxBkgColor:v('--sunk'),labelBoxBorderColor:v('--line'),labelTextColor:v('--fg'),loopTextColor:v('--fg'),
+        noteBkgColor:v('--accent-soft'),noteBorderColor:v('--accent'),noteTextColor:v('--fg'),activationBkgColor:v('--accent-soft')},
+      flowchart:{useMaxWidth:false,htmlLabels:true,padding:14,nodeSpacing:40,rankSpacing:55},
+      sequence:{useMaxWidth:false,actorFontSize:16,messageFontSize:15,noteFontSize:14,boxMargin:8,mirrorActors:false}});
+  }catch(e){fallback();return;}
+  blocks.forEach(function(b,i){
+    var src=b.querySelector('.mmd-src').textContent,m=b.querySelector('.mmd');
+    mermaid.render('mmd'+i,src).then(function(r){
+      m.innerHTML=r.svg;var svg=m.querySelector('svg');
+      if(svg){var vb=svg.viewBox&&svg.viewBox.baseVal;svg.removeAttribute('width');svg.removeAttribute('height');svg.style.maxWidth='';
+        if(vb&&vb.width){svg.setAttribute('data-w',vb.width);if(!m.classList.contains('tall'))svg.style.maxWidth=Math.max(vb.width*1.35,720)+'px';}}
+    }).catch(function(){m.className='mmd-fallback';m.textContent=src;});
+  });
+  var ov=document.getElementById('ov'),ovs=document.getElementById('ovs'),ovb=document.getElementById('ovb'),z=1,last=null;
+  function apply(){var svg=ovs.querySelector('svg');if(!svg)return;
+    if(z===1){ovb.classList.remove('zoomed');svg.style.width='100%';svg.style.height='100%';}
+    else{ovb.classList.add('zoomed');var w=+svg.getAttribute('data-w')||1000;svg.style.width=(w*z)+'px';svg.style.maxWidth='none';svg.style.height='auto';}
+    document.getElementById('zf').textContent=z===1?'Fit':Math.round(z*100)+'%';}
+  function open(b){var svg=b.querySelector('.mmd svg');if(!svg)return;last=b.querySelector('.zoom');
+    var c=svg.cloneNode(true);c.style.maxWidth='none';ovs.innerHTML='';ovs.appendChild(c);
+    document.getElementById('ovt').textContent=b.querySelector('.zoom').dataset.title||'';z=1;apply();ov.hidden=false;document.body.style.overflow='hidden';
+    document.getElementById('zc').focus();
+    if(ov.requestFullscreen){ov.requestFullscreen().catch(function(){});}}
+  function close(){ov.hidden=true;document.body.style.overflow='';ovs.innerHTML='';
+    if(document.fullscreenElement&&document.exitFullscreen){document.exitFullscreen().catch(function(){});} if(last)last.focus();}
+  document.addEventListener('click',function(e){var b=e.target.closest('.zoom');if(b)open(b.closest('.diagram'));});
+  document.getElementById('zc').addEventListener('click',close);
+  document.getElementById('zi').addEventListener('click',function(){z=Math.min(z===1?1.5:z+0.5,4);apply();});
+  document.getElementById('zo').addEventListener('click',function(){z=Math.max(z-0.5,1);apply();});
+  document.getElementById('zf').addEventListener('click',function(){z=1;apply();});
+  document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&!ov.hidden)close();});
+  document.addEventListener('keydown',function(e){if(ov.hidden)return;if(e.key==='Escape')close();else if(e.key==='+'||e.key==='=')document.getElementById('zi').click();else if(e.key==='-')document.getElementById('zo').click();});
+})();
+</script>
+<button class="notebtn" id="nb" type="button" aria-pressed="false" title="Toggle speaker notes (N)">Notes</button>
+<script>
+(function(){var b=document.getElementById('nb');function t(){var on=document.body.classList.toggle('show-notes');b.setAttribute('aria-pressed',on);b.textContent=on?'Hide notes':'Notes';}
+b.addEventListener('click',t);document.addEventListener('keydown',function(e){if((e.key==='n'||e.key==='N')&&!e.metaKey&&!e.ctrlKey&&!/input|textarea/i.test(e.target.tagName))t();});})();
+</script>
+</body></html>
